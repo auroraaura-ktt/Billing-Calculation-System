@@ -1,0 +1,115 @@
+{% extends 'base.html' %}
+
+{% block title %}Bills - Bill Calculator{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1 class="display-6 mb-1">Bills</h1>
+        <p class="text-muted mb-0">Manage all your bills and invoices.</p>
+    </div>
+    <a href="{% url 'bill_create' %}" class="btn btn-success">
+        <i class="bi bi-plus-circle"></i> New Bill
+    </a>
+</div>
+
+<!-- Filters -->
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-3 align-items-end">
+            <div class="col-md-3">
+                <label for="q" class="form-label">Search</label>
+                <input type="text" class="form-control" id="q" name="q" value="{{ search }}" placeholder="Search by bill # or customer...">
+            </div>
+            <div class="col-md-2">
+                <label for="month" class="form-label">Month</label>
+                <select class="form-select" id="month" name="month">
+                    <option value="">All months</option>
+                    {% for m in "123456789101112" %}
+                        <option value="{{ m }}" {% if month == m %}selected{% endif %}>Month {{ m }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label for="year" class="form-label">Year</label>
+                <input type="number" class="form-control" id="year" name="year" value="{{ year }}" placeholder="Year">
+            </div>
+            <div class="col-md-2">
+                <label for="status" class="form-label">Status</label>
+                <select class="form-select" id="status" name="status">
+                    <option value="">All Statuses</option>
+                    {% for value, label in statuses %}
+                        <option value="{{ value }}" {% if current_status == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3 d-flex gap-2">
+                <button type="submit" class="btn btn-primary flex-grow-1">
+                    <i class="bi bi-search"></i> Filter
+                </button>
+                <a href="{% url 'bill_list' %}" class="btn btn-outline-secondary">Reset</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Bills Table -->
+<div class="card">
+    <div class="card-body p-0">
+        {% if bills %}
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th>Bill #</th>
+                        <th>Customer</th>
+                        <th>Date</th>
+                        <th>Items</th>
+                        <th>Status</th>
+                        <th>Total</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for bill in bills %}
+                    <tr>
+                        <td><a href="{% url 'bill_detail' bill.id %}" class="fw-semibold">{{ bill.bill_number }}</a></td>
+                        <td>{{ bill.customer.name }}</td>
+                        <td>{{ bill.date }}</td>
+                        <td>{{ bill.item_count }}</td>
+                        <td>
+                            <span class="badge badge-status bg-{% if bill.status == 'paid' %}success{% elif bill.status == 'pending' %}warning{% elif bill.status == 'cancelled' %}danger{% else %}secondary{% endif %}">
+                                {{ bill.get_status_display }}
+                            </span>
+                        </td>
+                        <td class="fw-semibold">${{ bill.total|floatformat:2 }}</td>
+                        <td>
+                            <div class="btn-group btn-group-sm">
+                                <a href="{% url 'bill_detail' bill.id %}" class="btn btn-outline-primary" title="View">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+                                <a href="{% url 'bill_edit' bill.id %}" class="btn btn-outline-secondary" title="Edit">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+                                <a href="{% url 'bill_delete' bill.id %}" class="btn btn-outline-danger" title="Delete">
+                                    <i class="bi bi-trash"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center py-5">
+            <i class="bi bi-receipt fs-1 text-muted"></i>
+            <p class="text-muted mt-2 mb-0">No bills found.</p>
+            <a href="{% url 'bill_create' %}" class="btn btn-success mt-3">
+                <i class="bi bi-plus-circle"></i> Create Your First Bill
+            </a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

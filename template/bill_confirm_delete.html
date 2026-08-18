@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+
+{% block title %}Delete Bill - Bill Calculator{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="card border-danger">
+            <div class="card-header bg-danger text-white">
+                <h5 class="mb-0"><i class="bi bi-exclamation-triangle"></i> Confirm Delete</h5>
+            </div>
+            <div class="card-body text-center py-5">
+                <i class="bi bi-receipt-cutoff fs-1 text-danger mb-3 d-block"></i>
+                <h4>Are you sure you want to delete this bill?</h4>
+                <p class="text-muted">
+                    <strong>{{ bill.bill_number }}</strong> for <strong>{{ bill.customer.name }}</strong><br>
+                    Date: {{ bill.date }} | Total: <strong>${{ bill.total|floatformat:2 }}</strong>
+                </p>
+                <p class="text-danger small">This action cannot be undone.</p>
+
+                <form method="post" class="d-inline">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-danger">
+                        <i class="bi bi-trash"></i> Yes, Delete Bill
+                    </button>
+                    <a href="{% url 'bill_detail' bill.id %}" class="btn btn-outline-secondary">
+                        <i class="bi bi-x-circle"></i> Cancel
+                    </a>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

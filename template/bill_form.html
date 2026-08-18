@@ -1,0 +1,277 @@
+{% extends 'base.html' %}
+
+{% block title %}{% if is_edit %}Edit {{ bill.bill_number }}{% else %}New Bill{% endif %} - Bill Calculator{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1 class="display-6 mb-1">{% if is_edit %}Edit Bill {{ bill.bill_number }}{% else %}Create New Bill{% endif %}</h1>
+        <p class="text-muted mb-0">Fill in the bill details and add line items.</p>
+    </div>
+    <a href="{% url 'bill_list' %}" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left"></i> Back to Bills
+    </a>
+</div>
+
+<div class="row">
+    <div class="col-lg-8">
+        <form method="post" id="billForm">
+            {% csrf_token %}
+
+            <!-- Bill Details -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="bi bi-info-circle"></i> Bill Details</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label for="customer" class="form-label">Customer <span class="text-danger">*</span></label>
+                            <select class="form-select" id="customer" name="customer" required>
+                                <option value="">-- Select Customer --</option>
+                                {% for customer in customers %}
+                                    <option value="{{ customer.id }}" {% if bill and bill.customer.id == customer.id %}selected{% endif %}>{{ customer.name }}</option>
+                                {% endfor %}
+                            </select>
+                            {% if not customers %}
+                                <div class="form-text text-danger">
+                                    No customers available. <a href="{% url 'customer_create' %}">Create a customer first</a>.
+                                </div>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-3">
+                            <label for="date" class="form-label">Date</label>
+                            <input type="date" class="form-control" id="date" name="date" value="{% if bill %}{{ bill.date|date:'Y-m-d' }}{% else %}{% now 'Y-m-d' %}{% endif %}">
+                        </div>
+                        <div class="col-md-3">
+                            <label for="status" class="form-label">Status</label>
+                            <select class="form-select" id="status" name="status">
+                                <option value="draft" {% if not bill or bill.status == 'draft' %}selected{% endif %}>Draft</option>
+                                <option value="pending" {% if bill and bill.status == 'pending' %}selected{% endif %}>Pending</option>
+                                <option value="paid" {% if bill and bill.status == 'paid' %}selected{% endif %}>Paid</option>
+                                <option value="cancelled" {% if bill and bill.status == 'cancelled' %}selected{% endif %}>Cancelled</option>
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label for="notes" class="form-label">Notes</label>
+                            <textarea class="form-control" id="notes" name="notes" rows="2" placeholder="Optional notes for this bill...">{% if bill %}{{ bill.notes }}{% endif %}</textarea>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Line Items -->
+            <div class="card mb-4">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0"><i class="bi bi-list-check"></i> Line Items</h5>
+                    <button type="button" class="btn btn-sm btn-outline-primary" id="addItemBtn">
+                        <i class="bi bi-plus-lg"></i> Add Item
+                    </button>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table" id="itemsTable">
+                            <thead>
+                                <tr>
+                                    <th style="width: 45%">Description</th>
+                                    <th style="width: 15%">Quantity</th>
+                                    <th style="width: 20%">Unit Price</th>
+                                    <th style="width: 15%">Line Total</th>
+                                    <th style="width: 5%"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="itemsBody">
+                                {% if items %}
+                                    {% for item in items %}
+                                    <tr class="item-row">
+                                        <td>
+                                            <input type="text" class="form-control" name="description" placeholder="Item description" value="{{ item.description }}" required>
+                                        </td>
+                                        <td>
+                                            <input type="number" class="form-control item-qty" name="quantity" value="{{ item.quantity }}" min="1" required>
+                                        </td>
+                                        <td>
+                                            <input type="number" class="form-control item-price" name="unit_price" value="{{ item.unit_price }}" min="0" step="0.01" required>
+                                        </td>
+                                        <td class="item-total text-end align-middle">${{ item.line_total|floatformat:2 }}</td>
+                                        <td class="text-center">
+                                            <button type="button" class="btn btn-sm btn-outline-danger remove-item" title="Remove">
+                                                <i class="bi bi-x-lg"></i>
+                                            </button>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                {% else %}
+                                <tr class="item-row">
+                                    <td>
+                                        <input type="text" class="form-control" name="description" placeholder="Item description" required>
+                                    </td>
+                                    <td>
+                                        <input type="number" class="form-control item-qty" name="quantity" value="1" min="1" required>
+                                    </td>
+                                    <td>
+                                        <input type="number" class="form-control item-price" name="unit_price" value="0.00" min="0" step="0.01" required>
+                                    </td>
+                                    <td class="item-total text-end align-middle">$0.00</td>
+                                    <td class="text-center">
+                                        <button type="button" class="btn btn-sm btn-outline-danger remove-item" title="Remove">
+                                            <i class="bi bi-x-lg"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                                {% endif %}
+                            </tbody>
+                            <tfoot>
+                                <tr>
+                                    <td colspan="3" class="text-end fw-bold">Subtotal:</td>
+                                    <td class="text-end fw-bold" id="subtotalDisplay">$0.00</td>
+                                    <td></td>
+                                </tr>
+                                <tr>
+                                    <td colspan="3" class="text-end">Tax (5%):</td>
+                                    <td class="text-end" id="taxDisplay">$0.00</td>
+                                    <td></td>
+                                </tr>
+                                <tr class="total-row">
+                                    <td colspan="3" class="text-end">Total:</td>
+                                    <td class="text-end" id="totalDisplay">$0.00</td>
+                                    <td></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="d-flex gap-2 mb-4">
+                <button type="submit" class="btn btn-success btn-lg">
+                    <i class="bi bi-check-circle"></i> {% if is_edit %}Save Changes{% else %}Create Bill{% endif %}
+                </button>
+                <a href="{% if bill %}{% url 'bill_detail' bill.id %}{% else %}{% url 'bill_list' %}{% endif %}" class="btn btn-outline-secondary btn-lg">Cancel</a>
+            </div>
+        </form>
+    </div>
+
+    <!-- Help Sidebar -->
+    <div class="col-lg-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-question-circle"></i> Tips</h5>
+            </div>
+            <div class="card-body">
+                <ul class="list-unstyled mb-0">
+                    <li class="mb-2">
+                        <i class="bi bi-check2-circle text-success"></i>
+                        Select a customer for the bill.
+                    </li>
+                    <li class="mb-2">
+                        <i class="bi bi-check2-circle text-success"></i>
+                        Add at least one line item with description, quantity, and price.
+                    </li>
+                    <li class="mb-2">
+                        <i class="bi bi-check2-circle text-success"></i>
+                        Tax is automatically calculated at 5%.
+                    </li>
+                    <li class="mb-2">
+                        <i class="bi bi-check2-circle text-success"></i>
+                        You can add multiple items using the "Add Item" button.
+                    </li>
+                    <li>
+                        <i class="bi bi-check2-circle text-success"></i>
+                        The bill number is generated automatically.
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const itemsBody = document.getElementById('itemsBody');
+    const addItemBtn = document.getElementById('addItemBtn');
+
+    // Add new item row
+    addItemBtn.addEventListener('click', function() {
+        const newRow = document.createElement('tr');
+        newRow.className = 'item-row';
+        newRow.innerHTML = `
+            <td>
+                <input type="text" class="form-control" name="description" placeholder="Item description" required>
+            </td>
+            <td>
+                <input type="number" class="form-control item-qty" name="quantity" value="1" min="1" required>
+            </td>
+            <td>
+                <input type="number" class="form-control item-price" name="unit_price" value="0.00" min="0" step="0.01" required>
+            </td>
+            <td class="item-total text-end align-middle">$0.00</td>
+            <td class="text-center">
+                <button type="button" class="btn btn-sm btn-outline-danger remove-item" title="Remove">
+                    <i class="bi bi-x-lg"></i>
+                </button>
+            </td>
+        `;
+        itemsBody.appendChild(newRow);
+        attachRowEvents(newRow);
+        updateTotals();
+    });
+
+    // Remove item row
+    function removeItem(btn) {
+        const rows = itemsBody.querySelectorAll('.item-row');
+        if (rows.length > 1) {
+            btn.closest('.item-row').remove();
+            updateTotals();
+        } else {
+            // Clear the single row instead of removing it
+            const row = btn.closest('.item-row');
+            row.querySelector('.item-qty').value = '1';
+            row.querySelector('.item-price').value = '0.00';
+            row.querySelector('input[name="description"]').value = '';
+            updateTotals();
+        }
+    }
+
+    // Attach events to a row
+    function attachRowEvents(row) {
+        const qtyInput = row.querySelector('.item-qty');
+        const priceInput = row.querySelector('.item-price');
+        const removeBtn = row.querySelector('.remove-item');
+
+        qtyInput.addEventListener('input', updateTotals);
+        priceInput.addEventListener('input', updateTotals);
+        removeBtn.addEventListener('click', function() {
+            removeItem(this);
+        });
+    }
+
+    // Update all totals
+    function updateTotals() {
+        let subtotal = 0;
+        const rows = itemsBody.querySelectorAll('.item-row');
+
+        rows.forEach(function(row) {
+            const qty = parseFloat(row.querySelector('.item-qty').value) || 0;
+            const price = parseFloat(row.querySelector('.item-price').value) || 0;
+            const lineTotal = qty * price;
+            subtotal += lineTotal;
+            row.querySelector('.item-total').textContent = '$' + lineTotal.toFixed(2);
+        });
+
+        const tax = subtotal * 0.05;
+        const total = subtotal + tax;
+
+        document.getElementById('subtotalDisplay').textContent = '$' + subtotal.toFixed(2);
+        document.getElementById('taxDisplay').textContent = '$' + tax.toFixed(2);
+        document.getElementById('totalDisplay').textContent = '$' + total.toFixed(2);
+    }
+
+    // Attach events to initial rows
+    itemsBody.querySelectorAll('.item-row').forEach(attachRowEvents);
+    updateTotals();
+});
+</script>
+{% endblock %}
